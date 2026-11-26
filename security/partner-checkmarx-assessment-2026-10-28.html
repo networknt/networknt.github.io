@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-d7262ab7.js";
+            window.path_to_searchindex_js = "../searchindex-954dbbe8.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc824392.js"></script>
@@ -194,6 +194,240 @@
 </table>
 </div>
 <p>The four confirmed rows represent two root causes: DOM XSS in two demo pages (rows 34–35), and OAuth response logging at two sinks (106–107). There are also important conditional issues: legacy CBC, rendezvous channel secrecy, missing public HSTS and session identifier semantics. Do not dismiss conditional findings as false alarms.</p>
+<h2 id="november-20-rescan-assessment--reviewed-2026-11-23"><a class="header" href="#november-20-rescan-assessment--reviewed-2026-11-23">November 20 rescan assessment — reviewed 2026-11-23</a></h2>
+<p>Reviewed <code>consolidated_excel_20112026_sanitized.xlsx</code>, sheet <code>Scan Report</code>,
+SHA-256 <code>c3638a54a7dfe22d043d1adfdf4b91f910a93c8a9d3209961e8811fd99dc9b1d</code>.
+There are <strong>89 findings across nine repositories</strong>, on physical worksheet rows
+2–90. Checkmarx marks 48 rows <code>NEW</code> and 41 <code>RECURRENT</code>. The crosswalk below
+uses repository, rule, source/sink paths and symbols, with source inspection
+where line numbers or the implementation changed. The export does not identify
+the scanned commits or effective deployment configuration. The October ledger
+and counts remain historical.</p>
+<p>Reviewed source revisions were <code>light-portal</code> <code>8283125bb</code>, <code>portal-view</code>
+<code>fe7d4c5</code>, <code>light-rest-4j</code> <code>aadc233</code>, <code>light-session-4j</code> <code>8c09890</code>,
+<code>light-spa-4j</code> <code>42e5f0a</code>, <code>light-aws-lambda</code> <code>fffd440</code>,
+<code>event-importer</code> <code>fdefecf</code>, <code>http-client</code> <code>0f6031a</code>, and <code>light-4j</code>
+<code>569768b18</code>.</p>
+<h3 id="new-remediation-and-open-evidence"><a class="header" href="#new-remediation-and-open-evidence">New remediation and open evidence</a></h3>
+<ul>
+<li><strong>Rows 26–28, email link hardening.</strong> The three Portal templates open links
+in a new tab without an explicit opener policy. The link destinations are
+assembled from configured Portal URLs, and modern browsers implicitly isolate
+the opener for these anchors. Explicit <code>rel="noopener noreferrer"</code> covers
+clients that lack the implicit behavior. While tracing these links, source
+review confirmed that <code>ForgetPassword</code> and <code>CreateUser</code> logged full links
+containing reset or confirmation tokens at DEBUG. The confirmation helper also
+included the command payload in an encoding error log. This is a separate
+source-confirmed privacy defect discovered during review. The PR hardens all
+three links and removes the token-bearing logs.
+<a href="https://github.com/lightapi/light-portal/pull/893">light-portal #893</a></li>
+<li><strong>Row 3, conditional operator JDBC transport.</strong>
+<a href="#operator-jdbc-tls-advisory--november-row-3">Merged advisory and deployment guidance</a>.
+<code>OperatorJdbcDataSource</code>
+passes a runtime password to the JDBC driver with operator-supplied connection
+settings. The password argument alone does not establish plaintext on the
+wire. The source sets connection timeouts and leaves TLS to the URL and driver.
+PostgreSQL JDBC’s default <code>prefer</code> permits fallback to plaintext. Closure
+requires the effective transport and server authentication policy for the
+membership repair and entity backfill jobs, including verified TLS
+(<code>sslmode=verify-full</code> with a trusted CA) for remote PostgreSQL connections.
+<a href="https://jdbc.postgresql.org/documentation/ssl/">pgJDBC SSL documentation</a></li>
+<li><strong>Row 48, existing A02 deployment evidence.</strong> The favicon still relies on the
+effective HTTPS ingress HSTS policy. The October configuration fixes remain
+applicable. A public HTTPS response capture is still needed for closure.
+<a href="#hsts-configuration-follow-up--2026-10-28">October HSTS follow-up</a></li>
+</ul>
+<p>Local validation of <a href="https://github.com/lightapi/light-portal/pull/893">light-portal #893</a>
+at <code>cfb5de2</code> passed the targeted Maven reactor (8 tests, 4 skipped, zero
+failures or errors). Parsing the three shipped templates verified their CTA
+placeholders and explicit opener policy. GitNexus rated the helper changes low
+risk. These results are local source evidence.</p>
+<h3 id="account-email-review-follow-up--2026-11-26"><a class="header" href="#account-email-review-follow-up--2026-11-26">Account email review follow-up — 2026-11-26</a></h3>
+<p>GitHub records all three remediation PRs as merged on 2026-11-26.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Merged PR</th><th>Branch</th><th>Merge commit</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="https://github.com/lightapi/light-portal/pull/893">light-portal #893</a></td><td><code>master</code></td><td><code>85622bd595b6bf41f1983396cb9550b3f4a89de0</code></td></tr>
+<tr><td><a href="https://github.com/networknt/light-hybrid-4j/pull/192">light-hybrid-4j #192</a></td><td><code>master</code></td><td><code>51023b47199ee7274f5b875939f73504783f7255</code></td></tr>
+<tr><td><a href="https://github.com/networknt/light-hybrid-4j/pull/193">light-hybrid-4j #193</a></td><td><code>2.x</code></td><td><code>b5fec49be393f4a2a52b8b93c0b74bded7ae5650</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The follow-up code review verified six of seven findings by reading the PR
+diffs at Portal <code>6d12bb3</code> and router <code>5dc2bba</code>. The reviewer did not run
+tests. The test counts below are from the implementation runs. The remaining
+finding concerns the GET query string in access logs.</p>
+<ul>
+<li><a href="https://github.com/lightapi/light-portal/pull/893">light-portal #893</a> now
+serializes confirmation commands as JSON, encodes reset-link parameters,
+canonicalizes the reset email before event creation and email delivery, and
+omits event payloads from trace logs. Regression tests use the shipped
+templates and check the trace and stored event separately. Targeted Portal
+suites reported 7 passed and 4 skipped.</li>
+<li><a href="https://github.com/networknt/light-hybrid-4j/pull/192">light-hybrid-4j #192</a>
+removes raw GET and POST command debug logs and preserves command values
+already decoded by Undertow. It also accepts the extra encoding layer used
+by legacy callers. The targeted router suite passed 13 tests. Confirmation
+links containing literal plus signs require the updated router at runtime.
+Build and deploy the hybrid-command image with the fixed router before
+verifying confirmation for plus-addressed accounts. This also applies to
+previously issued single-encoded links whose payload was serialized correctly.</li>
+<li><a href="https://github.com/networknt/light-hybrid-4j/pull/193">light-hybrid-4j #193</a>
+backports the same router fix and regression test to <code>2.x</code>. The local
+targeted suite passed 13 tests using cached light-4j <code>2.5.1-SNAPSHOT</code>
+artifacts. Maven Central could not resolve the branch-pinned <code>2.5.1</code>
+dependencies for the default test run.</li>
+<li><strong>Open deployment evidence:</strong> Existing confirmation links carry the command
+and token in the query string. Check the effective access-log formats at
+the edge, gateway and server, including request-line fields, and verify
+that confirmation query strings are omitted or redacted before considering
+token logging closed. The reviewed source and local configurations do not
+identify an effective partner access-log format or a route-specific logging
+rule for this endpoint. A fragment-to-POST flow would remove the token from
+newly emitted confirmation request URLs and requires a coordinated login
+UI and Portal rollout. Already issued GET links would still need log
+protection while they remain valid.</li>
+</ul>
+<p><strong>Confirmation token lifetime and replay.</strong> In Portal source at <code>8283125bb</code>,
+<code>UserPersistenceImpl.confirmUser</code> looks up the submitted token by user ID and
+token value. A successful projection update sets <code>user_t.token</code> to SQL NULL,
+sets <code>verified</code> to true and advances the aggregate version. Once that update
+commits, another use of the same token cannot match the stored token. The
+command handler itself checks user existence. The token check and clear happen
+in the projection. The projection also guards its update by aggregate version.</p>
+<p>This narrows the risk after a successful confirmation commits. A logged
+request can still carry a live token before commit or if confirmation fails
+while the token remains stored. The relevant boundary is successful
+consumption, since clicking the link alone does not establish that the token
+was cleared. Access-log redaction remains open.</p>
+<p>The source review also found a separate logging sink. On a token mismatch,
+the projection includes the submitted token in a SQL exception and logs that
+exception at ERROR. After successful consumption this can log a spent token.
+An unsuccessful request can also put a submitted token in error logs. Track
+sanitizing the exception itself and its logged cause chain separately from
+access-log redaction. These findings are based on source inspection.</p>
+<h3 id="deployment-evidence-review-for-rows-3-and-48"><a class="header" href="#deployment-evidence-review-for-rows-3-and-48">Deployment evidence review for rows 3 and 48</a></h3>
+<p><strong>Row 3 — operator JDBC transport.</strong> The only production source callers in
+<code>light-portal</code> are the standalone membership repair and identity backfill entry
+points. Each reads its own operator-provided JDBC URL and opens a connection
+through <code>DriverManager</code>. The reviewed workspace contains input documentation
+and synthetic fixtures for these variables. It provides no effective partner
+URL, matching database authentication rule, or evidence that either tool runs
+there. Both tools need separate evidence if both are in use.</p>
+<p>For PostgreSQL, cleartext credential transmission occurs if the server selects
+the <code>password</code> method over an unencrypted connection. SCRAM uses a
+challenge-response exchange, so an unencrypted SCRAM session is a transport
+policy gap with a different impact. The client’s effective TLS mode and trust
+configuration must independently establish server identity. The use of a
+protected password file affects how the credential is loaded on disk. JDBC
+transport is negotiated separately. The helper sets driver timeouts and
+does not itself require TLS, so this remains a configuration-dependent gap.
+<a href="https://www.postgresql.org/docs/current/auth-password.html">PostgreSQL password authentication</a>
+<a href="https://jdbc.postgresql.org/documentation/ssl/">pgJDBC TLS configuration</a></p>
+<p><strong>Verdict:</strong> Real configuration weakness. The reported cleartext password
+transmission remains unverified in the partner environment.</p>
+<p><strong>Questions for the operator or partner</strong></p>
+<ul>
+<li>Do membership repair or identity backfill run in the assessed environment?
+For each tool in use, is the database connection local or remote?</li>
+<li>For each remote connection, can you provide the effective JDBC driver and
+redacted TLS mode, certificate and hostname verification policy, and any
+custom SSL factory? Please omit credentials and full JDBC URLs.</li>
+<li>What server authentication method applies to that client and database role?
+Can you provide TLS status from an existing session or an approved
+connectivity check using the same connection settings?</li>
+</ul>
+<p><strong>Compatibility:</strong> Requiring verified TLS by default would reject existing
+local or legacy connection configurations without matching certificates and
+trust configuration. Remote PostgreSQL users can set <code>sslmode=verify-full</code>
+with a trusted CA and matching hostname through the existing JDBC URL,
+without a code change. An opt-in enforcement flag would preserve existing
+callers and would protect only callers that enable it.</p>
+<p><strong>Row 48 — HSTS control and partner acceptance.</strong> See the
+<a href="#partner-hsts-deployment-instructions--november-row-48">partner deployment instructions</a>.
+The rescan marks the row
+<code>RECURRENT / Confirmed</code>. Its reviewer comment explicitly treats infrastructure
+HSTS as mitigation and asks for application-layer defense in depth. The
+shipped sidecar default routes <code>GET /favicon.ico</code> through <code>HeaderHandler</code>
+before <code>FaviconHandler</code>, but its default header configuration omits HSTS. The
+merged dedicated HTTPS ingress overlay adds the host-wide policy at application
+response time. The reviewed configuration does not establish whether a
+partner serving application adopted this overlay or an equivalent policy.
+A TLS-only listener alone does not establish HSTS behavior for a browser.
+<a href="https://www.rfc-editor.org/rfc/rfc6797.html">RFC 6797</a></p>
+<p><strong>Verdict:</strong> Real HSTS omission in the shipped sidecar default. The partner
+deployment’s application-layer HSTS and public HTTPS behavior remain
+unverified.</p>
+<p><strong>Questions for the serving application owner or partner</strong></p>
+<ul>
+<li>Which public hostname and deployed application revision serve
+<code>GET /favicon.ico</code>? Where does TLS terminate?</li>
+<li>Can you share the effective application header configuration or an
+application response capture identifying where HSTS is added? Does the
+application use the merged HTTPS ingress overlay or an equivalent policy?</li>
+<li>Can you provide public HTTPS GET response headers for the favicon and
+representative success, redirect and error responses, plus the behavior
+of public HTTP and whether the origin is directly reachable? A positive
+HSTS header supplied only by the edge establishes public mitigation.
+The partner’s stated closure criterion is application-generated HSTS.</li>
+</ul>
+<p><strong>Compatibility:</strong> The merged overlay is an application-layer fix for a
+dedicated HTTPS ingress and needs no library code change. Applying it to a
+normal dual-listener sidecar would disable the HTTP listener needed for
+egress. Hard-coding HSTS in <code>FaviconHandler</code> would apply a browser policy for
+the entire host from one route in a reusable library. Enable the policy in
+the consuming application’s HTTPS ingress after confirming its topology.</p>
+<h3 id="november-worksheet-crosswalk"><a class="header" href="#november-worksheet-crosswalk">November worksheet crosswalk</a></h3>
+<p>Rows below refer to the November worksheet. October references use the assessment
+IDs and physical worksheet rows in the historical ledger.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>November rows</th><th>Disposition and source evidence</th></tr>
+</thead>
+<tbody>
+<tr><td>2</td><td>False positive. The loopback qualification fixture reads JSON, writes an isolated JSONL evidence file and sends an <code>application/json</code> response. The reported write does not render executable HTML.</td></tr>
+<tr><td>3</td><td>Conditional. Operator JDBC transport and authentication settings need deployment evidence as described above.</td></tr>
+<tr><td>4</td><td>False positive. <code>KnowledgeQueries</code> resolves the HMAC key from an environment value or a secret file and rejects a missing or short key. The literal is an environment variable name.</td></tr>
+<tr><td>5–16, 18</td><td>False positives. The flagged Java values are status codes for invalid credentials, mismatched passwords or hashing failures, the same pattern as <a href="#a22">A22</a>.</td></tr>
+<tr><td>17, 19</td><td>False positives. The flagged literals are request documentation examples for login and user creation. Runtime handlers take credentials from the submitted request.</td></tr>
+<tr><td>20</td><td>False positive. <code>SpecUtil.getToolsFromStdio</code> writes a JSON-RPC request to a subprocess stdin. HSTS has no role at that sink.</td></tr>
+<tr><td>21</td><td>False positive. The listener is an ephemeral 127.0.0.1 qualification fixture, with JSON responses and a synthetic credential.</td></tr>
+<tr><td>22</td><td><a href="#a21">A21</a>, October row 69. SHA-1 is used for deterministic UUID identity.</td></tr>
+<tr><td>23–25</td><td><a href="#a22">A22</a>, October rows 70, 72 and 71 respectively. The constants identify password-related event types.</td></tr>
+<tr><td>26–28</td><td>Email opener hardening in <a href="https://github.com/lightapi/light-portal/pull/893">light-portal #893</a>.</td></tr>
+<tr><td>29</td><td>Residual <a href="#a20">A20</a> hardening. The operator JDBC path still creates or receives the password String required by JDBC. Existing work bounds temporary copies and clears the connection properties. <a href="https://github.com/lightapi/light-portal/pull/879">light-portal #879</a></td></tr>
+<tr><td>30–41</td><td>New <a href="#a20">A20</a>-class heap hardening. Login, creation, onboarding and password changes hold request password Strings, and password-reset processing holds the generated token as a String. These are real in-process values. The rows establish neither a heap-read capability nor a distinct remote defect. Changing local variable types alone would leave the original request or token String intact.</td></tr>
+<tr><td>42–43</td><td><a href="#a23">A23</a>, October rows 74–75. The values are a password hash and ciphertext respectively.</td></tr>
+<tr><td>44, 46</td><td>False positives for public HSTS/CSP. <code>workflowIngress.mjs</code> is an opt-in Vite serve plugin locked to the local Workflow origin and gateway. Its reported responses are a local rejection and the proxied API response. Public edge headers remain a deployment responsibility.</td></tr>
+<tr><td>45</td><td><a href="#a04">A04</a>, October row 18. The value is a test canary in the operational-store registration contract.</td></tr>
+<tr><td>47</td><td><a href="#a01">A01</a>, October row 2. The favicon handler serves icon bytes with an image media type.</td></tr>
+<tr><td>48</td><td><a href="#a02">A02</a>, October row 3. Conditional pending effective public HTTPS ingress evidence.</td></tr>
+<tr><td>49</td><td><a href="#a15">A15</a>, October row 38. The reported <code>getBinaryStream</code> is the repaired JDBC path. <code>DefaultDeserializer</code> bounds the read before constructing <code>ObjectInputStream</code> and applies the class and object-graph filters before <code>readObject</code>.</td></tr>
+<tr><td>50</td><td>False positive. The offline session cleanup command uses <code>password</code> as the JDBC property name. Its value comes from <code>JDBC_MAINTENANCE_PASSWORD</code>.</td></tr>
+<tr><td>51</td><td>False positive. <code>msal-auth</code> names the config section. <code>SessionCsrf</code> initializes its HMAC key from configured signing material.</td></tr>
+<tr><td>52</td><td>False positive. <code>HttpUtils.post</code> writes a request to the Lambda Runtime API using the validated runtime endpoint. The reported sink is an internal HTTP client call.</td></tr>
+<tr><td>53–58</td><td><a href="#a26">A26</a>, October rows 99–104 respectively. The literals identify PEM delimiters and labels.</td></tr>
+<tr><td>59</td><td><a href="#a21">A21</a>, October row 105. The same deterministic identifier digest moved to a new line.</td></tr>
+<tr><td>60</td><td>Related to <a href="#a27">A27</a> but names a different logger sink than October rows 106–107. The current OAuth key-fetch error logs only the numeric HTTP status. The sanitized exception log emits the class name. The existing <a href="https://github.com/networknt/http-client/pull/62">master</a> and <a href="https://github.com/networknt/http-client/pull/63">2.x</a> fixes cover this code.</td></tr>
+<tr><td>61–64</td><td><a href="#a20">A20</a>, October rows 109, 108, 110 and 111 respectively. The two truststore references shifted within the same methods. Existing follow-up covers temporary copies and explains residual TLS credential retention.</td></tr>
+<tr><td>65</td><td><a href="#a17">A17</a>, October row 43. The ciphertext supplies the salt. The passphrase identified by the scanner is a separate PBKDF2 input. Historical producer and ciphertext provenance still govern closure.</td></tr>
+<tr><td>66–67</td><td><a href="#a16">A16</a>, October rows 42 and 41 respectively. The literals are a console prompt and a configuration lookup name.</td></tr>
+<tr><td>68</td><td>Mitigated <a href="#a20">A20</a> path related to October row 50. <code>ownedPasswords</code> tracks temporary arrays for erasure in <code>finally</code>, with the thread-local removed or restored after the call.</td></tr>
+<tr><td>69</td><td>New <a href="#a20">A20</a>-class heap hardening. <code>GenericDataSource</code> loads the configured database password and passes it to Hikari. The String reference is part of the pool configuration lifecycle.</td></tr>
+<tr><td>70–78</td><td><a href="#a20">A20</a>, October rows 67, 54, 53, 55, 51, 49, 47, 52 and 48 respectively. These are the same decryptor and TLS credential lifecycles covered by the October follow-up.</td></tr>
+<tr><td>79–82</td><td><a href="#a20">A20</a>, October rows 56–59 respectively. TLS config arrays remain available for reuse.</td></tr>
+<tr><td>83–90</td><td><a href="#a20">A20</a>, October rows 61, 60, 62, 65, 63, 66, 64 and 68 respectively. Source locations shifted in the client, config loaders and Basic authentication handler.</td></tr>
+</tbody>
+</table>
+</div>
+<p>The two original demo XSS rows and the original OAuth token/introspection
+logging sinks are absent from this export. Row 60 is the separate OAuth
+key-fetch site discussed above. Absence from the worksheet leaves partner
+closure dependent on the scan’s revision and coverage.</p>
 <h2 id="merged-remediation-follow-up--2026-10-28"><a class="header" href="#merged-remediation-follow-up--2026-10-28">Merged remediation follow-up — 2026-10-28</a></h2>
 <p>All four confirmed findings now have merged source fixes on both <code>master</code> and <code>2.x</code>. GitHub merge and issue states were verified on 2026-10-28: all four PRs are merged and all four issues are closed. Each repository’s pair of PRs resolves both of its reported findings.</p>
 <div class="table-wrapper">
@@ -678,6 +912,53 @@ This follow-up adds no rows or category-wide reclassification to the workbook.</
 <p>Backport validation: local clean suites passed with 31 tests (9 skips) for http-sidecar <code>2.x</code> and 238 tests (7 skips) for light-rest-4j <code>2.x</code>, with no failures or errors. The matching master fixture correction passed 34 tests (9 skips), also with no failures or errors. The sidecar production configuration matches across branches; only the YAML parsing API differs in the tests. These are local validation results; the GitHub-check statement above refers to the original #141/#452 PR heads.</p>
 <p><strong>Deployment restriction:</strong> the opt-in overlay is for a dedicated HTTPS ingress instance. It disables plaintext HTTP, including the normal co-located sidecar egress port 9080; do not apply it to that topology. Use a separate ingress instance or enforce HSTS at a trusted TLS edge. Generic HeaderHandler does not distinguish HTTP from HTTPS listeners. Packaged defaults retain plaintext egress and do not enable HSTS. The example uses <code>max-age=31536000</code> without <code>includeSubDomains</code> or <code>preload</code>.</p>
 <p>Source/configuration remediation is merged; <strong>A02 remains conditional pending deployment verification</strong>. Verify the effective public HTTPS policy on favicon, normal, redirect and error responses, public HTTP handling and direct-origin restrictions, then rerun the partner scan. The original assessment counts below are unchanged.</p>
+<h2 id="operator-jdbc-tls-advisory--november-row-3"><a class="header" href="#operator-jdbc-tls-advisory--november-row-3">Operator JDBC TLS advisory — November row 3</a></h2>
+<p><a href="https://github.com/lightapi/light-portal/pull/894">light-portal #894</a> is merged
+into <code>master</code> at <code>aa9876ff956d4e7eff8dfb00af63071d80f4d86c</code>. It adds a
+one-time stderr advisory for the membership repair and identity backfill
+tools when their PostgreSQL JDBC URL disables TLS, allows plaintext fallback,
+configures incomplete server identity verification, selects the known
+nonvalidating SSL factory, or leaves a service file to supply <code>sslmode</code>.
+The advisory names the environment setting and omits the URL and credentials.
+The targeted local test run passed 27 tests.</p>
+<p>For remote PostgreSQL connections, configure <code>MEMBERSHIP_REPAIR_JDBC_URL</code> or
+<code>ENTITY_CREATION_JDBC_URL</code> with <code>sslmode=verify-full</code>, a trusted CA, and a
+hostname that matches the server certificate. The advisory leaves the supplied
+JDBC settings and connection behavior intact. It inspects URL options alone.
+If a tool is in use, verify its effective TLS and server authentication policy
+using redacted settings and an approved read-only connection or an existing
+session. If neither tool is in use, record that for the applicability decision.
+<a href="https://github.com/lightapi/light-portal/blob/aa9876ff956d4e7eff8dfb00af63071d80f4d86c/doc/security/operator-jdbc-credentials.md">Operator JDBC guide</a></p>
+<h2 id="partner-hsts-deployment-instructions--november-row-48"><a class="header" href="#partner-hsts-deployment-instructions--november-row-48">Partner HSTS deployment instructions — November row 48</a></h2>
+<ol>
+<li>Identify the application instance serving <code>GET /favicon.ico</code>, its public
+hostname, and where TLS terminates. Confirm whether the instance also
+serves plaintext HTTP egress on port <code>9080</code>.</li>
+<li>For a dedicated HTTPS sidecar ingress, merge the
+<a href="https://github.com/networknt/http-sidecar/blob/master/config/hsts/values-overlay.yml">HSTS overlay</a>
+into its existing application values. Preserve custom route chains and
+header rules, and verify that <code>HeaderHandler</code> runs before applicable
+routes or fallback handlers send responses. The overlay emits
+<code>Strict-Transport-Security: max-age=31536000</code>. It disables plaintext HTTP.
+If the existing sidecar provides HTTP egress, apply the overlay on a
+separate dedicated HTTPS ingress instance and retain the existing egress
+listener. <a href="https://github.com/networknt/http-sidecar/tree/master/config/hsts">Sidecar HSTS integration guide</a></li>
+<li>Verify application emission on the HTTPS ingress and confirm that the
+public HTTPS response preserves exactly one intended HSTS value. Use GET
+for the favicon and cover representative success, redirect and error
+responses. Check public plaintext HTTP handling, direct-origin access
+restrictions and continued HTTP egress where applicable.</li>
+<li>Provide the serving revision, redacted effective application header
+settings and public HTTPS response headers for partner review. A header
+inserted only at the TLS edge provides browser mitigation. The partner’s
+stated closure criterion includes application-generated HSTS. If TLS
+offload or a required single dual-listener process prevents adoption of
+this overlay, confirm the topology before selecting an application-layer
+alternative.</li>
+</ol>
+<p>The dedicated-ingress overlay is already merged. Closure depends on applying
+it or an equivalent application-layer policy and verifying the assessed
+deployment.</p>
 <h2 id="archived-repository-follow-up--2026-10-28"><a class="header" href="#archived-repository-follow-up--2026-10-28">Archived repository follow-up — 2026-10-28</a></h2>
 <p>The repository owner has archived <code>oauth-kafka</code> and <code>light-controller</code>. GitHub archive status was verified on 2026-10-28 at the canonical repository locations below. This lifecycle update applies to <strong>17 worksheet findings</strong>; it is separate from the merged fixes for the four confirmed findings above.</p>
 <div class="table-wrapper">
