@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-954dbbe8.js";
+            window.path_to_searchindex_js = "../searchindex-189a70ef.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-fc824392.js"></script>
@@ -428,6 +428,38 @@ IDs and physical worksheet rows in the historical ledger.</p>
 logging sinks are absent from this export. Row 60 is the separate OAuth
 key-fetch site discussed above. Absence from the worksheet leaves partner
 closure dependent on the scan’s revision and coverage.</p>
+<h2 id="a20-credential-lifetime-follow-up--2026-11-27"><a class="header" href="#a20-credential-lifetime-follow-up--2026-11-27">A20 credential-lifetime follow-up — 2026-11-27</a></h2>
+<p>The October ledger has 29 A20 findings. The November workbook repeats 26 of
+those paths and adds 14 scan locations (rows 29–41 and 69), for 43 distinct
+findings. November row 68 maps to October row 50 even though Checkmarx marks it
+NEW. The A23 and A24 findings retain their separate dispositions.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Repository and worksheet rows</th><th>Local hardening and remaining retention</th></tr>
+</thead>
+<tbody>
+<tr><td>HTTP-client, October 108–111 and November 61–64</td><td>Local changes for master and 2.x add opt-in UTF-8 password files for the client keystore, private key, configured truststore and default truststore. Removing corresponding legacy values avoids retaining their secret Strings in that deployment. The bytes and chars owned by the loader are wiped. Provider-owned copies require provider-specific qualification.</td></tr>
+<tr><td>Light-4j, October 47–68 and November 68–90</td><td>Existing merged work clears owned TLS/decryptor buffers and limits cache retention. Secret source changes still need separate coverage for server and client TLS, bootstrap TLS, MRAS, Salesforce and info handlers. Shared TLS configuration arrays and configured Basic Auth values have longer lifetimes. November 69 remains a Hikari reconnect credential.</td></tr>
+<tr><td>Portal, October 73/76 and November 29</td><td>The two operator entry points share the direct JDBC connector. The protected-file path bounds temporary buffers and the connector clears its Properties after use. The JDBC driver still receives a password String.</td></tr>
+<tr><td>Portal, November 30–41</td><td>Local changes clear the array made by LoginUser and the copies owned by light-4j HashUtil on master and 2.x. The login response omits the stored hash and the raw login record is no longer traced. Request parser and map Strings remain. The shared hasher wipes owned arrays and the PBEKeySpec. On the reviewed JDK 25 provider, PBKDF2KeyImpl retains its own password copy until Cleaner processing. Rows 32 and 36 refer to the same reset token at generation and email delivery, with additional event and projection consumers. Token representation changes require coordination with token validation and replay.</td></tr>
+<tr><td>Lambda, October 98</td><td>The merged master and 2.x middleware clears the decoded credential buffers. The original authorization header belongs to the Lambda request. Configured credentials and the LDAP bind boundary still use Strings.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Review also confirmed two pre-existing Portal event defects. ChangePassword
+discards the calculated hashes, so the event can carry plaintext old and new
+passwords and the projection cannot match the plaintext old password against
+the stored hash. ResetPassword adds a new hash but leaves the plaintext
+password and confirmation fields in the event payload. The reviewed reset
+projection updates the token and version without assigning the new password.
+These command and projection defects remain open. Any repair needs to verify
+the current password or reset token before append, preserve replay behavior,
+and account for any previously stored plaintext payloads.</p>
+<p>This follow-up records local source work. The partner artifact, effective
+credential sources, TLS/JDBC/LDAP providers and deployment controls remain
+unverified. Match any later rescan to the deployed revisions and re-evaluate
+findings that still point to legacy configuration or provider-owned copies.</p>
 <h2 id="merged-remediation-follow-up--2026-10-28"><a class="header" href="#merged-remediation-follow-up--2026-10-28">Merged remediation follow-up — 2026-10-28</a></h2>
 <p>All four confirmed findings now have merged source fixes on both <code>master</code> and <code>2.x</code>. GitHub merge and issue states were verified on 2026-10-28: all four PRs are merged and all four issues are closed. Each repository’s pair of PRs resolves both of its reported findings.</p>
 <div class="table-wrapper">
