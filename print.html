@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-189a70ef.js";
+            window.path_to_searchindex_js = "searchindex-4201362f.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-fc824392.js"></script>
@@ -13697,6 +13697,222 @@ IDs and physical worksheet rows in the historical ledger.</p>
 logging sinks are absent from this export. Row 60 is the separate OAuth
 key-fetch site discussed above. Absence from the worksheet leaves partner
 closure dependent on the scan’s revision and coverage.</p>
+<h2 id="december-9-rescan-assessment--reviewed-2026-12-10"><a class="header" href="#december-9-rescan-assessment--reviewed-2026-12-10">December 9 rescan assessment — reviewed 2026-12-10</a></h2>
+<p>Reviewed <code>consolidated_excel_09122026_sanitized_final.xlsx</code>, sheet <code>Scan Report</code>.
+SHA-256 <code>f8dc7fbde0b9c3fe01db9c3814d3d052befbec76993ab2cde3319ca21e3a9f11</code>.
+The workbook contains <strong>122 findings across 12 repositories</strong>, on physical
+worksheet rows 2–123. The scanner marks 60 <code>NEW</code> and 62 <code>RECURRENT</code>, with 10
+critical, 7 high, 55 medium and 50 low severity. Its 12 <code>Confirmed</code> rows
+(25–36) concern credential lifetimes. The review below uses the reported
+source and sink, current implementation and execution context. Findings can
+repeat across release copies or receive a new scanner ID after a code change.</p>
+<p>Reviewed local source revisions were <code>light-spa-4j</code> <code>5df36c0</code>,
+<code>light-aws-lambda</code> <code>64626c0</code>, <code>http-client</code> <code>013a840</code>, <code>light-4j</code>
+<code>ab14cbdd4</code>, <code>portal-view</code> <code>70ee1f1</code>, <code>portal-config-bootstrap</code> <code>eedf2c1</code>,
+<code>portal-config-dev</code> <code>743bc84</code>, <code>light-session-4j</code> <code>1f82d06</code>,
+<code>light-portal-install</code> <code>3e3296f</code>, <code>portal-config-loc</code> <code>be05bd4</code>,
+<code>light-fabric</code> <code>0f85686</code>, and <code>light-portal</code> <code>a9216d075</code>.
+The export does not supply scanned commit IDs, full scanner traces or
+effective partner configuration. The review used static source inspection.</p>
+<h3 id="remediation-status-and-open-findings"><a class="header" href="#remediation-status-and-open-findings">Remediation status and open findings</a></h3>
+<ul>
+<li><strong>Portal password change and reset event defect resolved in source (rows 119–123).</strong>
+PR #899 merged into <code>light-portal</code> master on 2026-12-10 at <code>8b05013e7</code>.
+The commands verify the current password or reset link before appending an
+event. Password change and reset events carry the new hash and omit
+plaintext request passwords and the raw reset token. The projection updates
+the target account’s password and clears the token on reset. The targeted
+Maven run passed 33 tests, including PostgreSQL projection tests. Request
+password Strings remain an A20 heap-hardening finding. Historical event
+exposure and partner deployment remain unverified.
+<a href="https://github.com/lightapi/light-portal/pull/899">light-portal #899</a></li>
+<li><strong>Fabric Portal Registry server identity, new conditional finding (row 86).</strong>
+<code>NoHostnameVerifier</code> skips hostname matching on the production WSS branch
+when verification is disabled. It still checks the certificate chain and
+handshake signatures. The branch requires an explicit CA bundle, and
+<code>root_store_with_ca_bundle</code> extends the public WebPKI root set with that
+bundle. The registry defaults to hostname verification and accepts an
+override from runtime configuration. Determine the effective bootstrap
+and steady-state settings for the assessed service and whether the
+controller endpoint matches its certificate SAN before choosing a fix.</li>
+<li><strong>Legacy sign-in browser bundle, new evidence gap (rows 64–69).</strong>
+The checked-in bundle has three physical lines. Its source map and packaged
+code do not establish which scanner-normalized <code>replace</code> calls receive
+browser-controlled data or whether those calls navigate off origin. Obtain
+the exact scanned artifact and taint paths and establish whether the
+partner serves this bundle before assigning an open-redirect verdict.</li>
+<li><strong>Operator JDBC transport, still conditional (row 92).</strong> The source
+continues to pass operator-supplied connection settings through to the
+driver. The <a href="#deployment-evidence-review-for-rows-3-and-48">November JDBC assessment</a>
+still applies. Partner evidence needs to identify the effective transport,
+server identity verification and authentication policy for each tool in use.</li>
+<li><strong>Public favicon HSTS, partner evidence still open.</strong> The December export
+has no equivalent of November row 48. The sidecar overlay still supplies
+HSTS for the dedicated HTTPS ingress, and the default configuration still
+lacks the header. The partner’s application-layer acceptance and public
+HTTPS response evidence remain open.
+<a href="#partner-hsts-deployment-instructions--november-row-48">Partner HSTS deployment instructions</a></li>
+</ul>
+<h3 id="w7-rollout-command-injection-review"><a class="header" href="#w7-rollout-command-injection-review">W7 rollout command-injection review</a></h3>
+<p>December rows <strong>45–46</strong> are scanner-marked <code>NEW</code>. They flag the same
+subprocess pattern in the current and pinned <code>2.6.0</code> copies of
+<code>light-portal-install</code>’s <code>w7_rollout.py</code>. The source review at <code>3e3296f</code>
+supports a <strong>false-positive verdict for the reported OS command-injection
+flow</strong>. The December export provides no evidence of an earlier defect or a
+remediation for these two paths.</p>
+<p>Both copies call <code>subprocess.run</code> with an argument list and the default
+<code>shell=False</code>. The flagged <code>data</code> argument supplies stdin to <code>psql</code>. The
+script selects the executable and options, and validates the plan’s PostgreSQL
+service name, database identifier and schema. The rollout verifies release
+bundle and migration digests before installation. The <code>--owner-run</code> flag
+requires explicit operator intent. Access to the execution environment and
+release inputs remains an operator responsibility.</p>
+<p><code>psql</code> interprets its input as SQL and can also interpret client commands.
+The false-positive verdict depends on the reviewed trust boundary. The tool
+executes SQL from operator-controlled plans and release assets. Keep those
+inputs, the PostgreSQL service definition and executable lookup under operator
+control.</p>
+<h3 id="portal-local-command-injection-review"><a class="header" href="#portal-local-command-injection-review">Portal local command-injection review</a></h3>
+<p>December rows <strong>51–54</strong> are scanner-marked <code>NEW</code>. Static review of
+<code>portal-config-loc</code> at <code>be05bd4</code> found no OS command injection through the
+reported stdin arguments.</p>
+<ul>
+<li><strong>Rows 51–52, pinned and current W7 rollout scripts.</strong> These copies use the
+same shell-free <code>psql</code> invocation as the reviewed <code>light-portal-install</code>
+scripts. The plan validates the PostgreSQL service name, database identifier
+and schema. The operator supplies the release assets, which the rollout
+verifies before migration installation. The flagged input is SQL intended
+for <code>psql</code>. <a href="#w7-rollout-command-injection-review">W7 rollout review</a></li>
+<li><strong>Row 53, <code>scripts/ensure-local-stack.py</code>.</strong> The flagged <code>input</code> parameter
+defaults to <code>None</code>, and no current call supplies it. The launcher invokes
+Docker, Compose and keytool using argument lists. <code>COMPOSE_CMD</code> intentionally
+selects the Compose executable and arguments from the local operator’s
+environment.</li>
+<li><strong>Row 54, <code>all-in-lt/workflow-actions/prepare-portal-ingress.py</code>.</strong> The
+flagged <code>data</code> parameter defaults to <code>None</code>, and no current call supplies
+it. The separate <code>--activate</code> path passes a fixed shell script to a
+disposable container. The operator’s output path and Docker mount paths
+are passed as Docker arguments. The shell reads policy and certificate
+files from those mounts.</li>
+</ul>
+<p>The findings are false positives for the indicated stdin-to-command flows.
+The scripts are privileged local tools that rely on operator control over
+their environment, Docker access and input files.</p>
+<h3 id="host-tool-qualification-script-command-injection-review"><a class="header" href="#host-tool-qualification-script-command-injection-review">Host Tool qualification script command-injection review</a></h3>
+<p>The December export reports Stored XSS and missing HSTS for
+<code>light-portal/scripts/qualify-host-tool-workflow-access.py</code> (rows 91 and 110).
+It contains no command-injection row for this repository and path. The
+following verdict covers the separately raised command-injection concern,
+based on <code>light-portal</code> master at <code>8b05013e7</code>.</p>
+<p>The qualification script invokes <code>rtk proxy mvn</code> with an argument list and
+Python’s default <code>shell=False</code>. Maven’s executable, goals, modules and test
+selection are fixed. The JDBC URL must match the disposable loopback
+<code>host_access_full</code> database pattern. The URL and resolved evidence path each
+form the value of a single Maven property argument. The loopback HTTP
+fixture’s request body is written as JSON evidence and used to construct a
+JSON response. It does not flow into the Maven argument list. The reviewed
+source does not substantiate OS command injection. The qualification assumes
+the operator controls the checkout, build inputs and executable lookup.</p>
+<h3 id="host-tool-qualification-fixture-stored-xss-review"><a class="header" href="#host-tool-qualification-fixture-stored-xss-review">Host Tool qualification fixture Stored XSS review</a></h3>
+<p>December row <strong>91</strong> is a <strong>false positive</strong> for the reported Stored XSS flow.
+The opt-in qualification runner starts a temporary loopback MCP publication
+receiver and runs seven mandatory tests against a disposable PostgreSQL
+database. The receiver writes the submitted payload to a local JSONL evidence
+file. The HTTP handler never reads that file back or renders it as HTML. Its
+acknowledgement is serialized with <code>json.dumps</code> and served as
+<code>application/json</code>. Retain the runner for database qualification.</p>
+<p>Adding <code>X-Content-Type-Options: nosniff</code> would be optional defense in depth.
+It tells browsers to honor the declared media type. The Java MCP client
+reads the response body as text and parses JSON, so the extra header is
+expected to have no effect on qualification. Browser use that depends on
+loading the JSON response as a script would be blocked. The fixture has no
+such consumer.
+<a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Content-Type-Options">MDN header reference</a></p>
+<h3 id="light-fabric-w7-rollout-command-injection-review"><a class="header" href="#light-fabric-w7-rollout-command-injection-review">Light Fabric W7 rollout command-injection review</a></h3>
+<p>December rows <strong>74–76</strong> are scanner-marked <code>NEW</code>. The flagged subprocess
+calls in <code>light-fabric</code> at <code>0f85686</code> are:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Row</th><th>Path under <code>crates/operational-store/</code></th><th>Reported line</th></tr>
+</thead>
+<tbody>
+<tr><td>74</td><td><code>release/bin/w7_rollout.py</code></td><td>509</td></tr>
+<tr><td>75</td><td><code>deployment/w7_rollout.py</code></td><td>509</td></tr>
+<tr><td>76</td><td><code>release/contracts/2.6.0/bin/w7_rollout.py</code></td><td>504</td></tr>
+</tbody>
+</table>
+</div>
+<p>All three are <strong>false positives for the reported OS command-injection flow</strong>.
+The scripts launch <code>psql</code> with an argument list and the default
+<code>shell=False</code>. The flagged <code>data</code> parameter is SQL sent on stdin. Each
+copy validates the plan’s PostgreSQL service name, database identifier and
+schema. The rollout verifies release assets before migration installation.
+Because <code>psql</code> interprets the input, the verdict depends on trusted operator
+control of the plan, release assets, PostgreSQL service definition, and
+executable lookup. This is the same trust boundary as in the
+<a href="#w7-rollout-command-injection-review">W7 rollout review</a>.</p>
+<h3 id="december-worksheet-crosswalk"><a class="header" href="#december-worksheet-crosswalk">December worksheet crosswalk</a></h3>
+<p>Row numbers below refer to December unless prefixed by a month. The dispositions
+apply to each reported source and sink. The password event defect above
+is tracked independently of the scanner’s heap rule.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>December rows</th><th>Disposition and source evidence</th></tr>
+</thead>
+<tbody>
+<tr><td>2</td><td>False positive, November 51. <code>msal-auth</code> identifies a configuration section. <code>SessionCsrf</code> initializes HMAC from configured signing material.</td></tr>
+<tr><td>3</td><td>False positive, November 52. <code>HttpUtils.post</code> writes to the Lambda Runtime API as an HTTP client.</td></tr>
+<tr><td>4</td><td>Mitigated in current source, November 60 and related to <a href="#a27">A27</a>. The key-fetch logger records the HTTP status. The keystore password has a TLS setup role.</td></tr>
+<tr><td>5–7, 10</td><td>Residual <a href="#a20">A20</a> hardening, revisiting the four TLS credential sources in November 61–64. Legacy system properties and config still supply Strings. The optional password-file path uses bounded, wiped temporary buffers when configured.</td></tr>
+<tr><td>8–9, 11–12</td><td>False positives for credential contents. The named variables hold password-file locations. Any credential retention after reading the files belongs to the TLS lifecycle above.</td></tr>
+<tr><td>13</td><td>Existing <a href="#a17">A17</a>, November 65. The PBKDF2 salt is supplied by the ciphertext and the reported password is a separate input. Historical producer and ciphertext provenance still govern closure.</td></tr>
+<tr><td>14</td><td>Mitigated in current source, November 68. The thread-local tracks owned arrays for wiping and is removed or restored in the decryptor’s cleanup.</td></tr>
+<tr><td>15</td><td>Residual <a href="#a20">A20</a>, November 69. <code>GenericDataSource</code> still hands a configured password String to Hikari for database reconnections.</td></tr>
+<tr><td>16–24</td><td>Residual <a href="#a20">A20</a>, November 70–78. These decryptor, server TLS, MRAS, Salesforce and server-info paths still read String credentials. Wiping owned copies bounds temporary retention.</td></tr>
+<tr><td>25–28</td><td>Residual <a href="#a20">A20</a>, November 79–82. Shared <code>TlsConfig</code> credential arrays remain available for repeated TLS initialization.</td></tr>
+<tr><td>29–36</td><td>Residual <a href="#a20">A20</a>, November 83–90. Config and environment Strings or parsed Basic Auth Strings still exist in the client, bootstrap and request paths. Row 36 starts with the default cacerts password and can select configured material later.</td></tr>
+<tr><td>37</td><td>New false positive for public HSTS. <code>legacyPortalConfig.mjs</code> emits JSON from Vite’s <code>configureServer</code> middleware. Release builds exclude the plugin; the reported response is a development-server path.</td></tr>
+<tr><td>38</td><td>False positive for public CSP, November 46. <code>workflowIngress.mjs</code> proxies a local Workflow API response from an opt-in Vite serve plugin.</td></tr>
+<tr><td>39, 41, 47, 55</td><td>New false positives for browser XSS. The four <code>DownloadFixture</code> copies serve synthetic release artifacts from an ephemeral loopback unittest server. The request selects fixture bytes and is recorded for assertions. Keep this harness within the test boundary.</td></tr>
+<tr><td>40, 42, 50</td><td>New false positives for the reported remote-to-filesystem access. The release metadata yields a validated version component. Cleanup is scoped to release-owned download and staging directories created in the invocation. This assessment assumes the configured release root stays under operator control.</td></tr>
+<tr><td>43</td><td>Mitigated in current source, November 49 and <a href="#a15">A15</a>. <code>DefaultDeserializer</code> bounds the input and installs class and object-graph filters before <code>readObject</code>. Effective partner allowlist overrides and artifact versions still matter.</td></tr>
+<tr><td>44</td><td>False positive, November 50. <code>password</code> is a JDBC property key whose value comes from <code>JDBC_MAINTENANCE_PASSWORD</code>.</td></tr>
+<tr><td>45–46, 51–52, 74–76</td><td>New false positives for OS command injection at this sink. The W7 copies invoke an argument vector without a shell and pass SQL through stdin to <code>psql</code>. The gate values and release artifacts go through rollout validation. SQL execution is intentional and depends on the trusted operator and release inputs. <a href="#w7-rollout-command-injection-review">Install rows 45–46</a>, <a href="#portal-local-command-injection-review">local rows 51–52</a>, and <a href="#light-fabric-w7-rollout-command-injection-review">Fabric rows 74–76</a>.</td></tr>
+<tr><td>48–49, 59–60, 79–81</td><td>New false positives. <code>PASS</code> is a qualification status compared against evidence in <code>w7_ownership.py</code>.</td></tr>
+<tr><td>53–54</td><td>New false positives for the indicated stdin-to-shell flow. The local stack and ingress scripts call subprocesses with explicit argument vectors. They are privileged local preparation tools that rely on operator-controlled inputs. <a href="#portal-local-command-injection-review">Detailed review</a>.</td></tr>
+<tr><td>56</td><td>New false positive. The runner preparation helper uses fixed <code>codex</code> and <code>claude</code> names to select argparse attributes, then parses the referenced profiles as JSON.</td></tr>
+<tr><td>57–58, 62–63</td><td>New false positives for the indicated arbitrary output-path flow. Runner config, registration and capability/profile JSON feed content written to fixed filenames in a new operator-selected private output directory. The trust boundary includes the operator and local input files.</td></tr>
+<tr><td>61</td><td>New false positive. <code>PASS</code> records parser test agreement.</td></tr>
+<tr><td>64–69</td><td>New unresolved legacy sign-in redirect findings. See the artifact and trace requirements above.</td></tr>
+<tr><td>70–73</td><td>New false positives for cryptographic randomness. The checked-in bundle has four <code>Math.random</code> calls used for browser history entry keys, two React DOM bookkeeping names and a Material UI element ID.</td></tr>
+<tr><td>77</td><td>New false positive for plaintext storage. The tokenization path encrypts the canonical value with AES-256-GCM before the SQL insert binds ciphertext and nonce.</td></tr>
+<tr><td>78</td><td>New false positive. The prototype unittest uses a synthetic secret marker to check environment filtering.</td></tr>
+<tr><td>82–85</td><td>New false positives for production TLS bypass. The Pingora connector verifier is under <code>cfg(all(test, feature = "rustls"))</code>. The listener’s certificate bypass is inside its <code>cfg(test)</code> module.</td></tr>
+<tr><td>86</td><td>New conditional server identity weakness. The production Portal Registry WSS branch can omit hostname matching as described above.</td></tr>
+<tr><td>87–88</td><td>New false positives for deployed credentials. The qualification script creates a disposable loopback database and configures its test clients using synthetic fixture credentials.</td></tr>
+<tr><td>89–90</td><td>New false positives for public browser headers. The TypeScript A2A backend binds to loopback and serves JSON and SSE for the backend protocol. Public policy belongs to the serving ingress if exposed.</td></tr>
+<tr><td>91</td><td>False positive, November 2. The isolated loopback publication fixture records synthetic JSONL evidence and writes an <code>application/json</code> response. <a href="#host-tool-qualification-fixture-stored-xss-review">Detailed review</a>.</td></tr>
+<tr><td>92</td><td>Conditional, November 3. Operator JDBC transport and server authentication evidence remain open as described above.</td></tr>
+<tr><td>93–95, 97–105, 107</td><td>False positives, November 5–16 and 18. The flagged constants are Portal status codes for invalid credentials, password mismatch and hashing errors.</td></tr>
+<tr><td>96</td><td>False positive, November 4. <code>KnowledgeQueries</code> uses the literal as an environment lookup name and resolves signing material from the environment or a secret file.</td></tr>
+<tr><td>106, 108</td><td>False positives, November 17 and 19. The literals are request examples in the API specification.</td></tr>
+<tr><td>109</td><td>False positive, November 20. <code>SpecUtil.getToolsFromStdio</code> writes JSON-RPC to subprocess stdin.</td></tr>
+<tr><td>110</td><td>False positive, November 21. The qualification server binds to ephemeral loopback and serves a synthetic test response.</td></tr>
+<tr><td>111</td><td>Residual <a href="#a20">A20</a>, November 29. The operator JDBC credential remains a String at the connector boundary. The code limits owned temporary buffers and clears the connection properties.</td></tr>
+<tr><td>112–114</td><td>Residual <a href="#a20">A20</a>, within November 30–41. Reset-token Strings remain at generation and email delivery. Login now wipes its owned password array and removes the stored hash from the response map. The request password still originates as a String.</td></tr>
+<tr><td>115–118</td><td>Residual <a href="#a20">A20</a>, within November 30–41. Create and onboard requests still carry password and confirmation Strings during validation. The event payload replaces the password with its hash and removes confirmation.</td></tr>
+<tr><td>119–123</td><td>Residual <a href="#a20">A20</a>, within November 30–41. Change and reset still use request password Strings. The separate event and projection defect is resolved in merged source. <a href="https://github.com/lightapi/light-portal/pull/899">light-portal #899</a></td></tr>
+</tbody>
+</table>
+</div>
+<p>The December report omits November’s three email-opener rows. The three
+shipped templates still include the merged explicit opener policy. The
+current <code>ForgetPassword</code> and <code>CreateUser</code> handlers also retain the removal
+of the explicit token-bearing link logs. The December reset-token rows
+describe values still held in memory. Findings absent from December retain
+their previous disposition and deployment evidence requirements.</p>
 <h2 id="a20-credential-lifetime-follow-up--2026-11-27"><a class="header" href="#a20-credential-lifetime-follow-up--2026-11-27">A20 credential-lifetime follow-up — 2026-11-27</a></h2>
 <p>The October ledger has 29 A20 findings. The November workbook repeats 26 of
 those paths and adds 14 scan locations (rows 29–41 and 69), for 43 distinct
@@ -13717,14 +13933,14 @@ NEW. The A23 and A24 findings retain their separate dispositions.</p>
 </table>
 </div>
 <p>Review also confirmed two pre-existing Portal event defects. ChangePassword
-discards the calculated hashes, so the event can carry plaintext old and new
-passwords and the projection cannot match the plaintext old password against
-the stored hash. ResetPassword adds a new hash but leaves the plaintext
+discarded the calculated hashes, so the event could carry plaintext old and new
+passwords and the projection could not match the plaintext old password against
+the stored hash. ResetPassword added a new hash but left the plaintext
 password and confirmation fields in the event payload. The reviewed reset
-projection updates the token and version without assigning the new password.
-These command and projection defects remain open. Any repair needs to verify
-the current password or reset token before append, preserve replay behavior,
-and account for any previously stored plaintext payloads.</p>
+projection updated the token and version without assigning the new password.
+These command and projection defects were resolved in source on 2026-12-10.
+Historical event exposure remains unassessed.
+<a href="https://github.com/lightapi/light-portal/pull/899">light-portal #899</a></p>
 <p>This follow-up records local source work. The partner artifact, effective
 credential sources, TLS/JDBC/LDAP providers and deployment controls remain
 unverified. Match any later rescan to the deployed revisions and re-evaluate
